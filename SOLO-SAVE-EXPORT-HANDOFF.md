@@ -2,7 +2,7 @@
 
 ## Current focus
 
-Fix the single-window Destiny save conflict and add a downloadable story for D2L. Preserve every existing project, draft, media object and multiplayer card. Work is on `fix/solo-save-version` in `Jootsy/jootsy-solo-save-fix`. No database migration or production data edit is part of this release.
+The Solo save-version correction and D2L story download are live at https://jootsy.netlify.app/solo/ . Runtime commit `71d3bf26e90c907f8fe225c54d97eb27fe056ab3` was published in Netlify deploy `6b170d50c13aca241381063e` on December 7 at 2:47 pm ET. No database migration or production data edit was part of this release. Neven can continue his walkthrough; manual downloaded-file playback and Safari checks remain as described below.
 
 ## Save correction
 
@@ -34,3 +34,11 @@ Export performs GET requests only and constructs the archive in the browser. It 
 ## Release boundaries
 
 Only Solo client code, Solo version validation and test/documentation files change. The multiplayer API, shared reader, map, storage routes, account sessions, schema and migration history are unchanged. Publish from the current production Git base and verify the deployed files after the build. Production smoke checks must be read-only, with no edits to students' projects.
+
+## Published verification
+
+Netlify reports the runtime commit above as ready and published with **No database migrations applied**. The live `solo/app.js` and `solo/export.js` match the checked source byte for byte. The multiplayer `api` function digest is identical to the previous production deployment (`e88c1f0cd02868c6d89311fbd99da52d4df2e3af2fc5d510efd82bd071c7ee1e`). No successful production project mutation was used for verification.
+
+The full local source, export, build and disposable database suites pass. No new GitHub Actions run was returned for this commit when checked; do not describe the local suite as a completed hosted CI run. The Notion Jootsy! Solo walkthrough now describes Download story and ZIP submission/playtesting, with existing author text and screenshots preserved.
+
+Notice for Bolus: Engineer pushed: Solo save-version correction and D2L story ZIP are live at 71d3bf2; SOLO-SAVE-EXPORT-HANDOFF.md records validation and the remaining manual file-playback check. No student project or draft was edited or reset by this work.

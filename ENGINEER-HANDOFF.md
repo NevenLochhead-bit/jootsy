@@ -1,6 +1,6 @@
 # Current focus
 
-- Solo save/version correction and a read-only D2L ZIP download are ready for release checks on `fix/solo-save-version`. See [SOLO-SAVE-EXPORT-HANDOFF.md](SOLO-SAVE-EXPORT-HANDOFF.md). No schema or production data change is included; existing projects and unfinished sessions stay in place.
+- Solo save/version correction and the read-only D2L ZIP download are live at `71d3bf2`, deploy `6b170d50c13aca241381063e`. See [SOLO-SAVE-EXPORT-HANDOFF.md](SOLO-SAVE-EXPORT-HANDOFF.md). No schema or production data change was included; existing projects and unfinished sessions stay in place. The live client matches tested source and the multiplayer function digest is unchanged. Manual downloaded-file playback remains unconfirmed.
 - Jootsy Solo is prepared for release. See [the Solo handoff](SOLO-HANDOFF.md) for its separate storage, email setup and release checks.
 
 - **Live release** [`ca461c6`](https://github.com/NevenLochhead-bit/jootsy/commit/ca461c67085bb6a95678ac5e47113e3dcb951530), [PR #15](https://github.com/NevenLochhead-bit/jootsy/pull/15). Netlify deploy `6af3e3ca24bd2969218789d6` published on November 10 at **10:41:09 p.m. ET**, the **13th production publication**. See the editor release checks below.
