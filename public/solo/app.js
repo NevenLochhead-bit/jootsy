@@ -62,7 +62,7 @@ async function api(route, method = 'GET', body) {
   if (!project) throw Error('Open a project first.');
   const id = project.id;
   const perform = async () => {
-    const result = await request(`projects/${id}/${route}`, method, body, method === 'GET' ? {} : {'if-match': String(S.rev)});
+    const result = await request(`projects/${id}/${route}`, method, body, method === 'GET' ? {} : {'x-jootsy-revision': String(S.rev)});
     if (result.state && project?.id === id) mergeState(result.state);
     return result;
   };
@@ -98,6 +98,41 @@ async function upload(file, kind) {
   if (!response.ok) throw Error(result.message || 'The file could not be saved.');
   return result;
 }
+let exporting = false;
+async function downloadStory(event) {
+  if (!project || exporting) return;
+  if (window.editorActive || S.editSession) {
+    toast('Finish your writing session and Commit to the board before downloading. Your draft stays saved.');
+    return;
+  }
+  const id = project.id, button = event.currentTarget;
+  exporting = true; button.disabled = true; button.textContent = 'Preparing story…';
+  try {
+    // Export is read-only. Never flush, commit, discard, or update a project here.
+    const {state} = await request(`projects/${id}/state`);
+    const {createStoryExport, createStoryZip} = await import('./export.js');
+    const result = await createStoryExport(state, {
+      readAsset: async path => {
+        const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store'});
+        if (!response.ok) throw Error('A media file could not be downloaded. Please try again. Your project has not been changed.');
+        return {bytes: await response.arrayBuffer(), type: response.headers.get('content-type') || 'application/octet-stream'};
+      },
+      readViewer: async () => {
+        const response = await fetch('/vendor/model-viewer.min.js');
+        if (!response.ok) throw Error('The 3D viewer could not be included. Please try downloading again.');
+        return response.text();
+      },
+      onProgress: ({complete, total}) => {button.textContent = `Preparing story… ${complete}/${total} files`;}
+    });
+    const archive = createStoryZip(result);
+    const url = URL.createObjectURL(archive.blob);
+    const link = e('a', {href: url, download: archive.filename});
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    toast('Story downloaded. Upload the ZIP to D2L. To play it, unzip it and open the HTML file in Chrome or Safari.');
+  } catch (error) {toast(error.message);}
+  finally {exporting = false; button.disabled = false; button.textContent = 'Download story';}
+}
 function face(card, options = {}) {
   return e('article', {class: `playing-card ${cardKind(card)}`, style: suit(cardKind(card))},
     e('span', {class: 'suit', 'aria-hidden': true}, T[cardKind(card)][0]), e('h2', {}, title(card)),
@@ -129,7 +164,7 @@ async function selectMode(next, cardId) {
     render();
     return true;
   } catch (error) {
-    if (error.revision_conflict) modal([e('h2', {}, 'This project changed in another window'), e('p', {}, 'Your current writing is kept in this browser. Reload to review the saved project and recovered local changes.'),
+    if (error.revision_conflict) modal([e('h2', {}, 'This window and the saved project are out of sync'), e('p', {}, 'Your current writing is kept in this browser. Reload to review the saved project and recovered local changes.'),
       btn('Reload saved project', () => location.reload(), 'primary wide'), btn('Keep this window', closeModal, 'wide')]);
     else toast(error.message);
     return false;
@@ -185,7 +220,7 @@ function header() {
   const node = e('header', {class: 'top solo-top'}, btn(e('span', {class: 'wordmark'}, 'JOOTSY!', e('small', {}, 'Solo')), () => selectMode('projects'), 'brand'),
     e('nav', {class: 'view-toggle', 'aria-label': 'Project views'}, btn('Projects', () => selectMode('projects'), mode === 'projects' ? 'active' : ''),
       ...['board', 'cards', 'play'].map(view => btn(view[0].toUpperCase() + view.slice(1), () => selectMode(view), mode === view ? 'active' : '', {disabled: !project}))),
-    project ? e('nav', {class: 'account-actions'}, btn('Add Scenario', () => editCard()), btn(project.title, projectSettings, 'solo-project-title', {'aria-label': 'World settings'}),
+    project ? e('nav', {class: 'account-actions'}, btn('Add Scenario', () => editCard()), btn('Download story', downloadStory), btn(project.title, projectSettings, 'solo-project-title', {'aria-label': 'World settings'}),
       btn('Refresh', async () => {try {await window.flushEditor?.(); await refresh(); toast('Project synced.');} catch (error) {toast(error.message);}})) : null,
     e('div', {class: 'signed-as'}, e('span', {}, account.email), btn('Sign out', async () => {
       try {await leaveCurrent(); await request('auth/logout', 'POST', {}); location.replace('/solo/');} catch (error) {toast(error.message);}

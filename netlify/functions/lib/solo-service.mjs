@@ -292,7 +292,10 @@ export function createSoloService({getPool, getAssets, getSecret, emailReady, se
       const body = method === 'DELETE' ? {} : await bodyOf(request);
       return json(await transaction(async client => {
         const account = await authenticate(client, request), project = await projectFor(client, account, projectId, true);
-        if (request.headers.get('if-match') !== String(project.rev)) fail(409, 'This project changed in another window. Your writing is still here. Reload the saved project before continuing.', {revision_conflict: true});
+        // Application revisions use a dedicated header, independent of HTTP cache
+        // preconditions. Keep the legacy header for already-open Solo clients.
+        const expectedRevision = request.headers.get('x-jootsy-revision') ?? request.headers.get('if-match');
+        if (expectedRevision !== String(project.rev)) fail(409, 'This window and the saved project are out of sync. Your writing is still here. Refresh the saved project before continuing.', {revision_conflict: true});
         let result = {};
         if (action.length === 0 && method === 'PATCH') {
           const model = body.default_model_url === undefined ? project.default_model_asset_id : await ownedAsset(client, project, body.default_model_url, 'model');

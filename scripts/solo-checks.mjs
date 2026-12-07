@@ -20,10 +20,10 @@ export async function runSoloChecks(pool) {
     sendCode: async (email, code) => delivered.set(email, code),
     getAssets: () => ({set: async (id, bytes) => files.set(id, Buffer.from(bytes)), get: async id => files.get(id) || null})};
   const handler = createSoloService(options);
-  const call = async (route, method = 'GET', body, cookie = '', rev) => {
+  const call = async (route, method = 'GET', body, cookie = '', rev, versionHeader = 'x-jootsy-revision') => {
     const headers = {cookie};
     if (body !== undefined) headers['content-type'] = 'application/json';
-    if (rev !== undefined) headers['if-match'] = String(rev);
+    if (rev !== undefined) headers[versionHeader] = String(rev);
     const response = await handler(new Request(`https://jootsy.test/api/solo/${route}`, {method, headers,
       body: body === undefined ? undefined : JSON.stringify(body)}), {ip: 'disposable-test'});
     return {status: response.status, cookie: response.headers.get('set-cookie'), ...await response.json()};
@@ -46,6 +46,21 @@ export async function runSoloChecks(pool) {
   let created = await call('projects', 'POST', {id, title: 'Private world', scenario_title: 'Object', body: 'I finally hold…'}, a.cookie);
   assert.equal(created.status, 201);
   let state = created.state, root = state.cards[0];
+  // A refreshed single-window client can write without an HTTP If-Match header.
+  // Missing/stale revisions must still fail without changing any project rows.
+  const untouched = await call(`projects/${id}/state`, 'GET', undefined, a.cookie);
+  const missingRevision = await call(`projects/${id}/cards/${root.id}/cuts`, 'POST', {kind: 'destiny'}, a.cookie);
+  assert.equal(missingRevision.status, 409); assert(missingRevision.revision_conflict);
+  assert.deepEqual((await call(`projects/${id}/state`, 'GET', undefined, a.cookie)).state, untouched.state);
+  const legacy = await call(`projects/${id}/`, 'PATCH', {title: 'Private world'}, a.cookie, state.rev, 'if-match');
+  assert.equal(legacy.status, 200); state = legacy.state;
+  const race = await Promise.all([
+    call(`projects/${id}/`, 'PATCH', {title: 'New window title'}, a.cookie, state.rev),
+    call(`projects/${id}/`, 'PATCH', {title: 'Already-open window title'}, a.cookie, state.rev, 'if-match')
+  ]);
+  assert.deepEqual(race.map(result => result.status).sort(), [200, 409]);
+  state = (await call(`projects/${id}/state`, 'GET', undefined, a.cookie)).state;
+  assert.equal(state.project.title, race.find(result => result.status === 200).state.project.title);
   const projectCall = async (route, method = 'GET', body) => {
     const result = await call(`projects/${id}/${route}`, method, body, a.cookie, state.rev);
     if (result.state) state = result.state;
